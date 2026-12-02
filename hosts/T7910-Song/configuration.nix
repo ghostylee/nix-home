@@ -1,6 +1,7 @@
-{ pkgs, ... }:
+{ inputs, pkgs, ... }:
 
 {
+  imports = [ inputs.dux-greeter.nixosModules.default ];
   nix = {
     package = pkgs.nixVersions.latest;
     extraOptions = ''
@@ -142,9 +143,15 @@
       desktopManager.xterm.enable = false;
       #windowManager.bspwm.enable = true;
     };
-    displayManager.gdm = {
-      enable = true;
-    };
+    # GDM 51's greeter (mutter 51.1) segfaults in meta_wayland_compositor_new on
+    # the NVIDIA 580 driver, leaving no display. Use Dux Greeter on Hyprland instead.
+    displayManager.gdm.enable = false;
+  };
+
+  programs.dms-greeter = {
+    enable = true;
+    compositor.name = "hyprland";
+    configHome = "/home/song";
   };
 
   programs.hyprland.enable = true;

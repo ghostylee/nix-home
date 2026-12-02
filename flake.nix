@@ -102,6 +102,7 @@
       };
       T7910-Song = nixpkgs.lib.nixosSystem {
         system = "x86_64-linux";
+        specialArgs = { inherit inputs; };
         modules = [
           ./hosts/T7910-Song/configuration.nix
           ./hosts/T7910-Song/hardware-configuration.nix
