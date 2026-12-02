@@ -13,6 +13,8 @@
       ];
       extraConfig = ''
         set-option -ga terminal-overrides ",xterm-256color:Tc"
+        # Let programs inside tmux (nvim over SSH) set the system clipboard via OSC 52.
+        set -s set-clipboard on
         set -g extended-keys on
         set -g extended-keys-format csi-u
       '';

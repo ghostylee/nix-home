@@ -54,6 +54,31 @@ in
       vim.opt.smartcase = true
       vim.opt.infercase = true
       vim.opt.clipboard = "unnamedplus"
+      -- Over SSH there is no local clipboard tool that reaches the machine in
+      -- front of you, and setting 'clipboard' disables Neovim's automatic
+      -- OSC 52 detection. Yank through the terminal (OSC 52) instead.
+      -- Same inside herdr: panes inherit the long-lived server's environment
+      -- (no WAYLAND_DISPLAY if it was started by `herdr --remote`), and herdr
+      -- forwards OSC 52 to whichever client is attached.
+      if vim.env.SSH_TTY or vim.env.SSH_CONNECTION or vim.env.HERDR_ENV then
+        local osc52 = require("vim.ui.clipboard.osc52")
+        -- Terminals block or prompt on OSC 52 reads, so paste from the local
+        -- clipboard when one is reachable, else from Neovim's own register.
+        local function paste()
+          if vim.env.WAYLAND_DISPLAY and vim.fn.executable("wl-paste") == 1 then
+            local out = vim.fn.systemlist({ "wl-paste", "--no-newline" }, "", 1)
+            if vim.v.shell_error == 0 then
+              return out
+            end
+          end
+          return { vim.fn.split(vim.fn.getreg(""), "\n"), vim.fn.getregtype("") }
+        end
+        vim.g.clipboard = {
+          name = "OSC 52",
+          copy = { ["+"] = osc52.copy("+"), ["*"] = osc52.copy("*") },
+          paste = { ["+"] = paste, ["*"] = paste },
+        }
+      end
       vim.opt.hlsearch = true
       vim.opt.showmatch = true
       vim.opt.list = true
