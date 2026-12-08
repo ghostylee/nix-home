@@ -76,7 +76,17 @@
 
   hardware.bluetooth.enable = true;
 
-  services.openssh.enable = true;
+  # Post-quantum key exchange only: drop the classical curve25519 / DH-GEX
+  # fallbacks from the NixOS default list. Both are PQ + X25519 hybrids.
+  # Clients need OpenSSH >= 8.5 (sntrup761) or >= 9.9 (ML-KEM).
+  services.openssh = {
+    enable = true;
+    settings.KexAlgorithms = [
+      "mlkem768x25519-sha256"
+      "sntrup761x25519-sha512"
+      "sntrup761x25519-sha512@openssh.com"
+    ];
+  };
 
   virtualisation.docker.enable = true;
   virtualisation.docker.daemon.settings = {
