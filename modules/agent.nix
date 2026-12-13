@@ -1,21 +1,10 @@
 { inputs, pkgs, ... }:
-let
-  hermes = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default;
-  # Hermes patches patchelf 0.19.2, but nixpkgs defaults to 0.15.2.
-  # The unstable snapshot already includes the ELF header fix (patchelf#672).
-  pmPackages = pkgs.callPackage "${inputs.hermes-agent}/nix/pm-packages.nix" {
-    patchelf.overrideAttrs = _: pkgs.patchelfUnstable;
-  };
-in
 {
   imports = [ inputs.qmd.homeModules.default ];
 
   home.packages = [
     pkgs.chatgpt # Includes the Codex desktop GUI.
     pkgs.omp # Oh My Pi
-    (hermes.override {
-      pmPackages = pkgs.lib.filterAttrs (_: pkgs.lib.isDerivation) pmPackages;
-    })
   ];
 
   programs.qmd.enable = true;
