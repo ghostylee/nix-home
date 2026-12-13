@@ -1,8 +1,44 @@
-{ inputs, ... }:
+{ inputs, pkgs, ... }:
+let
+  hermes = inputs.hermes-agent.packages.${pkgs.stdenv.hostPlatform.system}.default;
+  # Hermes patches patchelf 0.19.2, but nixpkgs defaults to 0.15.2.
+  # The unstable snapshot already includes the ELF header fix (patchelf#672).
+  pmPackages = pkgs.callPackage "${inputs.hermes-agent}/nix/pm-packages.nix" {
+    patchelf.overrideAttrs = _: pkgs.patchelfUnstable;
+  };
+in
 {
   imports = [ inputs.qmd.homeModules.default ];
 
+  home.packages = [
+    pkgs.chatgpt # Includes the Codex desktop GUI.
+    pkgs.omp # Oh My Pi
+    (hermes.override {
+      pmPackages = pkgs.lib.filterAttrs (_: pkgs.lib.isDerivation) pmPackages;
+    })
+  ];
+
   programs.qmd.enable = true;
+
+  home.file.".omp/agent/config.yml".text = ''
+    modelRoles:
+      default: openai-codex/gpt-6.2-astra
+    composer:
+      shape: pi
+    theme:
+      dark: dark-gruvbox
+      light: light
+    setupVersion: 3
+    symbolPreset: nerd
+    statusLine:
+      preset: full
+      separator: none
+      contextLine: annotated
+      showHookStatus: true
+      transparent: true
+    tui:
+      screen: fullscreen
+  '';
 
   programs.opencode.enable = true;
   programs.pi-coding-agent = {
