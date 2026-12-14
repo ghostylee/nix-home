@@ -1,4 +1,7 @@
-{ inputs, pkgs, ... }:
+{ config, inputs, osConfig, pkgs, ... }:
+let
+  useBasalt = osConfig.networking.hostName == "powercat-nixos" && config.home.username == "song";
+in
 {
   imports = [ inputs.qmd.homeModules.default ];
 
@@ -10,8 +13,9 @@
   programs.qmd.enable = true;
 
   home.file.".omp/agent/config.yml".text = ''
+    modelRoleStorage: project
     modelRoles:
-      default: openai-codex/gpt-6.2-astra
+      default: ${if useBasalt then "basalt/qwen4" else "openai-codex/gpt-6.3-astra"}
     composer:
       shape: pi
     theme:

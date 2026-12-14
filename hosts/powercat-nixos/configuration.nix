@@ -20,6 +20,8 @@
   boot.loader.systemd-boot.configurationLimit = 10;
   boot.loader.efi.canTouchEfiVariables = true;
 
+  zramSwap = { enable = true; memoryPercent = 50; };
+
   networking.hostName = "powercat-nixos"; # Define your hostname.
   # networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
 
@@ -49,6 +51,9 @@
   console.font = "Lat2-Terminus16";
   console.keyMap = "us";
   # Fcitx5 is configured per user in home.nix (including its systemd service).
+
+  services.xserver.videoDrivers = [ "nvidia" ];
+  hardware.nvidia.open = true;
 
   # Dux Greeter replaces GDM; take effect at the next boot, not mid-session.
   services.displayManager.gdm.enable = false;
