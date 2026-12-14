@@ -17,32 +17,6 @@
     ./../../modules/agent.nix
     ./../../modules/hyprland.nix
   ];
-  home.file.".omp/agent/models.yml".text = ''
-    providers:
-      basalt:
-        baseUrl: http://127.0.0.1:8080/v1
-        api: openai-completions
-        auth: none
-        models:
-          - id: qwen4
-            name: Qwen4-35B-A3B NVFP4
-            contextWindow: 65536
-            maxTokens: 16384
-            input: [text, image]
-            reasoning: true
-            compat:
-              supportsDeveloperRole: false
-              supportsStore: false
-              supportsReasoningEffort: true
-              reasoningDisableMode: none-effort
-              maxTokensField: max_tokens
-      unsloth:
-        baseUrl: http://127.0.0.1:8888/v1
-        api: openai-completions
-        apiKey: '!cat "$HOME/.config/unsloth/omp-api-key"'
-        discovery:
-          type: openai-models-list
-  '';
   home.packages = with pkgs; [
     inputs.helium.packages.${pkgs.stdenv.hostPlatform.system}.default
     tree
