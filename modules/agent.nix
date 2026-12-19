@@ -1,7 +1,4 @@
-{ config, inputs, osConfig, pkgs, ... }:
-let
-  useBasalt = osConfig.networking.hostName == "powercat-nixos" && config.home.username == "song";
-in
+{ inputs, pkgs, ... }:
 {
   imports = [ inputs.qmd.homeModules.default ];
 
@@ -12,26 +9,9 @@ in
 
   programs.qmd.enable = true;
 
-  home.file.".omp/agent/config.yml".text = ''
-    modelRoleStorage: project
-    modelRoles:
-      default: ${if useBasalt then "basalt/qwen4" else "openai-codex/gpt-6.3-astra"}
-    composer:
-      shape: pi
-    theme:
-      dark: dark-gruvbox
-      light: light
-    setupVersion: 3
-    symbolPreset: nerd
-    statusLine:
-      preset: full
-      separator: none
-      contextLine: annotated
-      showHookStatus: true
-      transparent: true
-    tui:
-      screen: fullscreen
-  '';
+  # omp rewrites ~/.omp/agent/config.yml at runtime (model roles, providers,
+  # theme changes), so an HM-managed copy collides with the app's writes and
+  # aborts activation. Keep the file owned by omp, like models.yml.
 
   programs.opencode.enable = true;
   programs.pi-coding-agent = {
