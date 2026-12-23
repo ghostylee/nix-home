@@ -93,6 +93,8 @@
     # jack.enable = true;
   };
 
+  hardware.bluetooth.enable = true;
+
   services.tailscale.enable = true;
 
   # Post-quantum key exchange only: drop the classical curve25519 / DH-GEX
