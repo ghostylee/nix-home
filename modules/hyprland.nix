@@ -215,6 +215,8 @@ in
         hl.bind(mod .. " + SHIFT + l", hl.dsp.window.move({ direction = "right" }))
         hl.bind(mod .. " + SHIFT + k", hl.dsp.window.move({ direction = "up" }))
         hl.bind(mod .. " + SHIFT + j", hl.dsp.window.move({ direction = "down" }))
+        hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
+        hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
         hl.bind(mod .. " + w", hl.dsp.window.close())
         hl.bind(mod .. " + m", hl.dsp.window.fullscreen({ mode="maximized", action = "toggle" }))
         hl.bind(mod .. " + SHIFT + s", hl.dsp.exec_cmd("hyprshot -m region"))
