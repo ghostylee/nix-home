@@ -1,6 +1,9 @@
 { pkgs, ... }:
 {
-  home.packages = [ pkgs.croc ];
+  home.packages = [
+    pkgs.croc
+    pkgs.hunk
+  ];
 
   programs.fish = {
     enable = true;
@@ -176,12 +179,40 @@
   programs.htop = {
     enable = true;
   };
+  programs.git = {
+    enable = true;
+    settings = {
+      alias = {
+        # Opt-in hunk pager; default pager stays delta.
+        # Must override pager.diff/pager.show: delta sets those per-command
+        # pagers, which take precedence over core.pager.
+        hdiff = ''-c pager.diff="hunk pager" diff'';
+        hshow = ''-c pager.show="hunk pager" show'';
+      };
+      diff = {
+        tool = "hunk";
+      };
+      difftool = {
+        prompt = false;
+        hunk = {
+          cmd = ''hunk difftool "$LOCAL" "$REMOTE" "$MERGED"'';
+        };
+      };
+    };
+  };
   programs.lazygit = {
     enable = true;
     settings = {
       disableStartupPopups = true;
       gui = {
         showRandomTip = false;
+      };
+      git = {
+        diffRenderers = [
+          {
+            command = "hunk pager";
+          }
+        ];
       };
     };
   };
