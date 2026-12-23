@@ -31,6 +31,10 @@ in
     vimAlias = true;
     vimdiffAlias = true;
     initLua = ''
+      -- Set before any mapping: <leader> is resolved at definition time.
+      vim.g.mapleader = ","
+      vim.g.maplocalleader = ","
+
       vim.opt.termguicolors = true
       vim.opt.background = "dark"
       vim.opt.swapfile = false
@@ -39,10 +43,26 @@ in
       vim.opt.wildmenu = true
       vim.opt.hidden = true
       vim.opt.shortmess:append({ a = true, t = true, I = true })
-      vim.opt.compatible = false
       vim.opt.backup = false
       vim.opt.encoding = "utf-8"
+      -- Persistent undo, in Neovim's state dir (not the working tree).
+      local undodir = vim.fn.stdpath("state") .. "/undo"
+      vim.fn.mkdir(undodir, "p")
+      vim.opt.undodir = undodir
+      vim.opt.undofile = true
+      vim.opt.undolevels = 1000
       vim.opt.number = true
+      vim.opt.relativenumber = true
+      vim.opt.cursorline = true
+      vim.opt.signcolumn = "auto:2"
+      vim.opt.scrolloff = 8
+      vim.opt.sidescrolloff = 8
+      vim.opt.updatetime = 250
+      vim.opt.timeoutlen = 400
+      vim.opt.mouse = "a"
+      vim.opt.splitbelow = true
+      vim.opt.splitright = true
+      vim.opt.inccommand = "split"
       vim.opt.wrap = false
       vim.opt.tabstop = 4
       vim.opt.backspace = { "indent", "eol", "start" }
@@ -89,15 +109,17 @@ in
       vim.opt.foldlevel = 3
       vim.opt.foldlevelstart = 3
       vim.opt.keywordprg = ":help"
-      vim.cmd("syntax enable")
-      vim.cmd("filetype plugin indent on")
+      -- Brief highlight on yank (TextYankPost fires for every yank).
+      vim.api.nvim_create_autocmd("TextYankPost", {
+        group = vim.api.nvim_create_augroup("YankHighlight", { clear = true }),
+        callback = function()
+          vim.hl.on_yank({ higroup = "Visual", timeout = 150 })
+        end,
+      })
 
       vim.keymap.set("n", "<Space>", function()
-      return (vim.fn.foldclosed(vim.fn.line(".")) < 0) and "zc" or "zo"
+        return (vim.fn.foldclosed(vim.fn.line(".")) < 0) and "zc" or "zo"
       end, { expr = true, silent = true })
-
-      vim.g.mapleader = ","
-      vim.g.maplocalleader = ","
 
 
       '';
@@ -105,8 +127,6 @@ in
       { plugin = gruvbox-nvim; type = "lua"; config = "vim.cmd.colorscheme('gruvbox')"; }
       vim-nix
       vim-fugitive
-      nerdcommenter
-      delimitMate
       vim-tmux-navigator
       vim-dirdiff
       todo-txt-vim
@@ -125,7 +145,8 @@ in
            { "]", group = "Treesitter next" },
            { "[", group = "Treesitter previous" },
            { "]m", function() move.goto_next_start("@function.outer", "textobjects") end, mode = { "n", "x", "o" }, desc = "Next function start" },
-           { "]]", function() move.goto_next_start("@class.outer", "textobjects") end, mode = { "n", "x", "o" }, desc = "Next class start" },
+           -- ]]/[[ stay with Snacks.words (reference jumping); classes use ]c/[c.
+           { "]c", function() move.goto_next_start("@class.outer", "textobjects") end, mode = { "n", "x", "o" }, desc = "Next class start" },
            { "]o", function() move.goto_next_start({ "@loop.inner", "@loop.outer" }, "textobjects") end, mode = { "n", "x", "o" }, desc = "Next loop start" },
            { "]s", function() move.goto_next_start("@local.scope", "locals") end, mode = { "n", "x", "o" }, desc = "Next local scope start" },
            { "]z", function() move.goto_next_start("@fold", "folds") end, mode = { "n", "x", "o" }, desc = "Next fold start" },
@@ -133,12 +154,13 @@ in
            { "][", function() move.goto_next_end("@class.outer", "textobjects") end, mode = { "n", "x", "o" }, desc = "Next class end" },
 
            { "[m", function() move.goto_previous_start("@function.outer", "textobjects") end, mode = { "n", "x", "o" }, desc = "Previous function start" },
-           { "[[", function() move.goto_previous_start("@class.outer", "textobjects") end, mode = { "n", "x", "o" }, desc = "Previous class start" },
+           { "[c", function() move.goto_previous_start("@class.outer", "textobjects") end, mode = { "n", "x", "o" }, desc = "Previous class start" },
            { "[M", function() move.goto_previous_end("@function.outer", "textobjects") end, mode = { "n", "x", "o" }, desc = "Previous function end" },
            { "[]", function() move.goto_previous_end("@class.outer", "textobjects") end, mode = { "n", "x", "o" }, desc = "Previous class end" },
 
-           { "]d", function() move.goto_next("@conditional.outer", "textobjects") end, mode = { "n", "x", "o" }, desc = "Next conditional" },
-           { "[d", function() move.goto_previous("@conditional.outer", "textobjects") end, mode = { "n", "x", "o" }, desc = "Previous conditional" },          })
+           -- ]d/[d are diagnostics in LSP buffers; conditionals use ]D/[D.
+           { "]D", function() move.goto_next("@conditional.outer", "textobjects") end, mode = { "n", "x", "o" }, desc = "Next conditional" },
+           { "[D", function() move.goto_previous("@conditional.outer", "textobjects") end, mode = { "n", "x", "o" }, desc = "Previous conditional" },          })
         '';
       }
       { plugin = nvim-lspconfig; type = "lua";
@@ -150,7 +172,35 @@ in
            vim.lsp.enable('nixd')
            vim.lsp.enable('rust_analyzer')
            vim.lsp.enable('yamlls')
+           vim.lsp.enable('lua_ls')
            vim.lsp.enable('codebook')
+
+           -- Buffer-local LSP keys. Snacks owns the picker-backed jumps
+           -- (gd, gr, ...); these cover what it does not.
+           vim.api.nvim_create_autocmd('LspAttach', {
+             group = vim.api.nvim_create_augroup('LspKeymaps', { clear = true }),
+             callback = function(ev)
+               local map = function(mode, lhs, rhs, desc)
+                 vim.keymap.set(mode, lhs, rhs, { buffer = ev.buf, desc = desc })
+               end
+               map('n', 'K', vim.lsp.buf.hover, 'Hover')
+               map('n', '<leader>rn', vim.lsp.buf.rename, 'Rename symbol')
+               map('n', '[d', function() vim.diagnostic.jump({ count = -1, float = true }) end, 'Prev diagnostic')
+               map('n', ']d', function() vim.diagnostic.jump({ count = 1, float = true }) end, 'Next diagnostic')
+               map('n', '<leader>h', function()
+                 if vim.lsp.inlay_hint.is_enabled({ bufnr = ev.buf }) then
+                   vim.lsp.inlay_hint.enable(false, { bufnr = ev.buf })
+                 else
+                   vim.lsp.inlay_hint.enable(true, { bufnr = ev.buf })
+                 end
+               end, 'Toggle inlay hints')
+             end,
+           })
+           vim.diagnostic.config({
+             severity_sort = true,
+             update_on_insert = false,
+             float = { border = 'rounded' },
+           })
         '';
       }
       { plugin = blink-cmp; type = "lua";
@@ -165,6 +215,7 @@ in
             completion = {
               list = { selection = { preselect = false, auto_insert = true } },
               documentation = { auto_show = false },
+              ghost_text = { enabled = true },
             },
             appearance = {
               nerd_font_variant = 'mono'
@@ -186,8 +237,10 @@ in
             },
             extensions = {'quickfix', 'nvim-tree', 'fugitive', 'trouble'},
             sections = {
+              lualine_a = { 'mode' },
               lualine_b = { 'branch', 'diff', },
               lualine_c = { 'filename', 'lsp_status', 'diagnostics' },
+              lualine_x = { 'encoding', 'fileformat', 'filetype' },
             }
           }
         '';
@@ -195,6 +248,17 @@ in
       lualine-lsp-progress
       nvim-web-devicons
       { plugin = gitsigns-nvim; type = "lua"; config = "require('gitsigns').setup()"; }
+      # Side-by-side diffs and file history; <leader>gd stays Snacks hunks.
+      { plugin = diffview-nvim; type = "lua";
+        config = ''
+          require('diffview').setup()
+          require("which-key").add({
+            { "<leader>gD", "<cmd>DiffviewOpen<cr>", desc = "Diffview: working tree diff" },
+            { "<leader>gh", "<cmd>DiffviewFileHistory %<cr>", desc = "Diffview: file history" },
+            { "<leader>gQ", "<cmd>DiffviewClose<cr>", desc = "Diffview: close" },
+          })
+        '';
+      }
       { plugin = nvim-tree-lua; type = "lua";
         config = ''
           require("nvim-tree").setup({
@@ -207,31 +271,51 @@ in
           })
         '';
       }
-      telescope-nvim
-      telescope-fzf-native-nvim
-      { plugin = hop-nvim; type = "lua";
+      # Flash replaces Hop + Numb: motion, treesitter-aware, and
+      # `s` jumps to the next occurrence of the current word.
+      { plugin = flash-nvim; type = "lua";
         config = ''
-          require('hop').setup()
-          vim.api.nvim_set_keymap('n', '<leader>F', "<cmd>lua require'hop'.hint_words()<cr>", {})
-          '';
+          require('flash').setup()
+          vim.keymap.set({ 'n', 'x', 'o' }, 's', function() require('flash').jump() end, { desc = 'Flash' })
+          vim.keymap.set({ 'n', 'x', 'o' }, 'S', function() require('flash').treesitter() end, { desc = 'Flash Treesitter' })
+          vim.keymap.set('n', '<leader>F', function() require('flash').jump() end, { desc = 'Flash' })
+        '';
       }
-      { plugin = numb-nvim; type = "lua"; config = "require('numb').setup()";}
+      # mini.nvim: pairs/surround/ai replace delimitMate + NerdCommenter
+      # (native gcc/gc covers commenting) with far less config.
+      { plugin = mini-nvim; type = "lua";
+        config = ''
+          require('mini.pairs').setup()
+          require('mini.surround').setup()
+          require('mini.ai').setup()
+        '';
+      }
+      { plugin = todo-comments-nvim; type = "lua";
+        config = "require('todo-comments').setup()";
+      }
+      # Session persistence: saved automatically on exit (plugin's own
+      # VimLeavePre, needs >= 1 named file buffer), restored manually.
+      # No :Session* commands exist in this version — Lua API only.
+      { plugin = persistence-nvim; type = "lua";
+        config = ''
+          require('persistence').setup({
+            dir = vim.fn.expand(vim.fn.stdpath('state') .. '/sessions/'),
+          })
+          require("which-key").add({
+            { "<leader>qs", function() require('persistence').save() end, desc = "Save session" },
+            { "<leader>ql", function() require('persistence').load({ last = true }) end, desc = "Load last session" },
+            { "<leader>qS", function() require('persistence').select() end, desc = "Select session" },
+          })
+        '';
+      }
       markdown-preview-nvim
       render-markdown-nvim
       { plugin = trouble-nvim; type = "lua"; config = "require('trouble').setup()"; }
       { plugin = tiny-inline-diagnostic-nvim; type = "lua"; config = "require('tiny-inline-diagnostic').setup()"; }
       { plugin = lsp_signature-nvim; type = "lua"; config = "require('lsp_signature').setup()"; }
-      { plugin = which-key-nvim; type = "lua";
-        config = ''
-          require("which-key").add({
-          -- Window
-          { "<C-h>", "<cmd>wincmd h<cr>", group = "windows" },
-          { "<C-j>", "<cmd>wincmd j<cr>", group = "windows" },
-          { "<C-k>", "<cmd>wincmd k<cr>", group = "windows" },
-          { "<C-l>", "<cmd>wincmd l<cr>", group = "windows" },
-          })
-        '';
-      }
+      # No <C-h/j/k/l> mappings here: vim-tmux-navigator owns them so
+      # they reach tmux panes at the window edge.
+      which-key-nvim
       { plugin = snacks-nvim; type = "lua";
         config = ''
           require('snacks').setup({
@@ -285,7 +369,6 @@ in
           { '<leader>s"', function() Snacks.picker.registers() end, desc = "Registers" },
           { '<leader>s/', function() Snacks.picker.search_history() end, desc = "Search History" },
           { "<leader>sa", function() Snacks.picker.autocmds() end, desc = "Autocmds" },
-          { "<leader>sb", function() Snacks.picker.lines() end, desc = "Buffer Lines" },
           { "<leader>sc", function() Snacks.picker.command_history() end, desc = "Command History" },
           { "<leader>sC", function() Snacks.picker.commands() end, desc = "Commands" },
           { "<leader>sd", function() Snacks.picker.diagnostics() end, desc = "Diagnostics" },
@@ -319,7 +402,6 @@ in
           { "<leader>Z",  function() Snacks.zen.zoom() end, desc = "Toggle Zoom" },
           { "<leader>.",  function() Snacks.scratch() end, desc = "Toggle Scratch Buffer" },
           { "<leader>S",  function() Snacks.scratch.select() end, desc = "Select Scratch Buffer" },
-          { "<leader>n",  function() Snacks.notifier.show_history() end, desc = "Notification History" },
           { "<leader>bd", function() Snacks.bufdelete() end, desc = "Delete Buffer" },
           { "<leader>cR", function() Snacks.rename.rename_file() end, desc = "Rename File" },
           { "<leader>gB", function() Snacks.gitbrowse() end, desc = "Git Browse", mode = { "n", "v" } },
@@ -447,8 +529,16 @@ in
               markdown = { "prettier" },
               cpp = { "clang-format" },
               c = { "clang-format" },
-              dockerfile = { "dockerfmt" }
-            }
+              dockerfile = { "dockerfmt" },
+              nix = { "nixfmt" },
+              lua = { "stylua" },
+            },
+            -- CLI formatters above win; other filetypes fall back to
+            -- LSP formatting when a server supports it.
+            format_on_save = {
+              timeout_ms = 500,
+              lsp_fallback = true,
+            },
           })
           vim.o.formatexpr = "v:lua.require'conform'.formatexpr()"
         '';
@@ -495,9 +585,11 @@ in
       cmake
       lazygit
       prettier
-      clang-tools
       dockerfmt
       codebook
+      lua-language-server
+      nixfmt
+      stylua
     ];
   };
 }
