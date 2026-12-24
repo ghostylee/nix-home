@@ -332,6 +332,36 @@ in
             terminal = { enabled = true },
             toggle = { enabled = true },
             rename = { enabled = true },
+            -- Render inline images via the Kitty Graphics Protocol
+            -- (Ghostty/kitty/wezterm only; Alacritty cannot). JPG etc.
+            -- are converted with magick (see extraPackages below).
+            -- Obsidian wikilinks use bare filenames (e.g. ![[Photo.jpg]]),
+            -- so walk up from the note instead of resolving relative to it.
+            image = {
+              enabled = true,
+              -- Phone photos carry EXIF orientation (e.g. 6 = rotate 90
+              -- CW); without this magick keeps the raw, sideways pixels.
+              -- Only 'default' (raster) is overridden; vector/math/pdf
+              -- keep their defaults.
+              convert = {
+                magick = {
+                  default = { "{src}[0]", "-auto-orient", "-scale", "1920x1080>" },
+                },
+              },
+              resolve = function(file, src)
+                if src:find("^%w%w+://") then return nil end
+                local dir = vim.fn.fnamemodify(file, ":p:h")
+                while true do
+                  local candidate = dir .. "/" .. src
+                  if vim.fn.filereadable(candidate) == 1 then
+                    return candidate
+                  end
+                  local parent = vim.fn.fnamemodify(dir, ":h")
+                  if parent == dir then return nil end
+                  dir = parent
+                end
+              end,
+            },
           })
           require("which-key").add({
           -- Top Pickers & Explorer
@@ -590,6 +620,7 @@ in
       lua-language-server
       nixfmt
       stylua
+      imagemagick
     ];
   };
 }
