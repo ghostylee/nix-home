@@ -457,9 +457,9 @@ in
             notes_subdir = "Inbox",
             new_notes_location = "notes_subdir",
             daily_notes = {
-              folder = "Daily",
+              folder = "Journal",
               date_format = "%Y/%Y-%m-%d",
-              template = "Daily Note Template.md",
+              template = "journal.md",
             },
             picker = { name = "snacks.picker" },
             templates = {
@@ -481,7 +481,10 @@ in
           { "<leader>ws", "<cmd>Obsidian search<cr>", desc = "Obsidian search notes"},
           { "<leader>w", group = "Notes" },
           { "<leader>wf", "<cmd>Obsidian quick_switch<cr>", desc = "Find note by name" },
-          { "<leader>wy", "<cmd>Obsidian yesterday<cr>", desc = "Yesterday's note" },
+          { "<leader>wy", function()
+              local year = os.date("%Y")
+              vim.cmd.edit(vim.fn.fnameescape(vim.fn.expand("~/Notes/Journal/" .. year .. "/" .. year .. ".md")))
+            end, desc = "Year file" },
           { "<leader>wb", "<cmd>Obsidian backlinks<cr>", desc = "Note backlinks" },
           { "<leader>wi", function()
               Snacks.picker.files({ cwd = vim.fn.expand("~/Notes/Inbox") })
