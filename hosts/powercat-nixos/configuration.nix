@@ -95,6 +95,10 @@
 
   hardware.bluetooth.enable = true;
 
+  # GUI manager (pairs with the blueman-applet user service in home.nix);
+  # without this only `bluetoothctl` is available.
+  services.blueman.enable = true;
+
   services.tailscale.enable = true;
 
   # Post-quantum key exchange only: drop the classical curve25519 / DH-GEX
