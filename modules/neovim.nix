@@ -526,6 +526,13 @@ in
               local year = os.date("%Y")
               vim.cmd.edit(vim.fn.fnameescape(vim.fn.expand("~/Notes/Journal/" .. year .. "/" .. year .. ".md")))
             end, desc = "Year file" },
+          { "<leader>wm", function()
+              local year, month = os.date("%Y"), os.date("%Y-%m")
+              vim.cmd.edit(vim.fn.fnameescape(vim.fn.expand("~/Notes/Journal/" .. year .. "/" .. month .. ".md")))
+            end, desc = "Month log" },
+          { "<leader>wF", function()
+              vim.cmd.edit(vim.fn.fnameescape(vim.fn.expand("~/Notes/Journal/future-log.md")))
+            end, desc = "Future log" },
           { "<leader>wb", "<cmd>Obsidian backlinks<cr>", desc = "Note backlinks" },
           { "<leader>wi", function()
               Snacks.picker.files({ cwd = vim.fn.expand("~/Notes/Inbox") })
