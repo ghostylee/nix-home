@@ -309,7 +309,48 @@ in
         '';
       }
       markdown-preview-nvim
-      render-markdown-nvim
+      # Bullet-journal markers, same table as the Obsidian better-bujo plugin
+      # (.obsidian/plugins/better-bujo, strikeDoneTasks on): [ ] → •, [/] → /,
+      # [x]/[X] → ✗ struck through, [-] → • muted+struck, [>] → >, [<] → <,
+      # [o] → ○, [p] → ◐, plain list items → –. ([O] also renders ○ in
+      # Neovim: render-markdown matches custom raws case-insensitively.)
+      { plugin = render-markdown-nvim; type = "lua";
+        config = ''
+          vim.api.nvim_set_hl(0, "BuJoDone", { strikethrough = true })
+          vim.api.nvim_set_hl(0, "BuJoCancelled", { strikethrough = true, italic = true })
+          require('render-markdown').setup({
+            bullet = { icons = { '–' } },
+            checkbox = {
+              unchecked = { icon = '• ', highlight = 'RenderMarkdownUnchecked' },
+              checked = { icon = '✗ ', highlight = 'RenderMarkdownChecked', scope_highlight = 'BuJoDone' },
+              custom = {
+                -- Keys are the raw text inside the brackets.
+                in_progress = { raw = '[/]', rendered = '/ ', highlight = 'RenderMarkdownTodo' },
+                crossed_out = { raw = '[X]', rendered = '✗ ', highlight = 'RenderMarkdownChecked', scope_highlight = 'BuJoDone' },
+                -- Override the default `todo` key: render-markdown matches custom
+                -- raws case-insensitively, so `[o]`/`[O]` collide (both render
+                -- as the open event ○) and a second `[-]` entry would race it.
+                todo = { raw = '[-]', rendered = '• ', highlight = 'RenderMarkdownTodo', scope_highlight = 'BuJoCancelled' },
+                migrated = { raw = '[>]', rendered = '> ', highlight = 'RenderMarkdownTodo' },
+                future = { raw = '[<]', rendered = '< ', highlight = 'RenderMarkdownTodo' },
+                event = { raw = '[o]', rendered = '○ ', highlight = 'RenderMarkdownTodo' },
+                event_in_progress = { raw = '[p]', rendered = '◐ ', highlight = 'RenderMarkdownTodo' },
+              },
+            },
+          })
+          -- Cycle the marker on the current list line, mirroring better-bujo's
+          -- click cycles: tasks ' ' → '/' → 'x' → ' ', events 'o' → 'p' → 'O' → 'o'.
+          -- Other markers ([>], [<], [-], [X]) are left alone.
+          local bujo_next = { [' '] = '/', ['/'] = 'x', ['x'] = ' ', ['X'] = ' ', ['o'] = 'p', ['p'] = 'O', ['O'] = 'o' }
+          vim.keymap.set('n', '<leader>wc', function()
+            if vim.bo.filetype ~= 'markdown' then return end
+            local line = vim.api.nvim_get_current_line()
+            local s, e, marker = line:find('^%s*[-*+] %[(.)%]')
+            if not s or not bujo_next[marker] then return end
+            vim.api.nvim_set_current_line(line:sub(1, e - 2) .. bujo_next[marker] .. line:sub(e))
+          end, { desc = 'Cycle bullet-journal marker' })
+        '';
+      }
       { plugin = trouble-nvim; type = "lua"; config = "require('trouble').setup()"; }
       { plugin = tiny-inline-diagnostic-nvim; type = "lua"; config = "require('tiny-inline-diagnostic').setup()"; }
       { plugin = lsp_signature-nvim; type = "lua"; config = "require('lsp_signature').setup()"; }
